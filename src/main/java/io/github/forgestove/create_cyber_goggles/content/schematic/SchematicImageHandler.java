@@ -8,25 +8,29 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.*;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.HoverEvent.Action;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.PngInfo;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-import java.io.*;
-import java.util.concurrent.*;
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
-
-import static io.github.forgestove.create_cyber_goggles.content.schematic.SchematicImageRenderer.downsample;
-import static io.github.forgestove.create_cyber_goggles.content.schematic.SchematicImageUtil.onRenderThread;
 public class SchematicImageHandler {
 	public static final int RENDER_TIMEOUT_SECS = 60;
-	public static final ExecutorService PIPELINE = Executors.newSingleThreadExecutor(runnable -> {
-		var thread = new Thread(runnable, "create-cyber-goggles-schematic-image");
-		thread.setDaemon(true);
-		return thread;
-	});
+	public static final ExecutorService PIPELINE;
 	private static final Logger LOGGER = LogUtils.getLogger();
 	private static final Component RENDER_ERROR = SchematicLang.error("schematicImage");
 	private static final Component EXPORT_ERROR = SchematicLang.error("schematicExport");
@@ -35,6 +39,17 @@ public class SchematicImageHandler {
 	private static final Component CONVERT_AND_VALIDATE_FAILED = SchematicLang.error("schematicImage.convertAndValidateFailed");
 	private static final Component TIMED_OUT = SchematicLang.error("schematicImage.timedOut", RENDER_TIMEOUT_SECS);
 	private static final Component CLICK_TO_OPEN_EXPORT = CCGLang.translateDirect("command.schematicExport.clickToOpen");
+	static {
+		var executor = new ThreadPoolExecutor(
+			1, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), runnable -> {
+			var thread = new Thread(runnable, "create-cyber-goggles-schematic-image");
+			thread.setDaemon(true);
+			return thread;
+		}
+		);
+		executor.allowCoreThreadTimeOut(true);
+		PIPELINE = executor;
+	}
 	private final CommandSourceStack source;
 	private final String schematicName;
 	private final Builder settingsBuilder;
@@ -70,8 +85,8 @@ public class SchematicImageHandler {
 		ImageActionProgress.start(schematicName);
 		Minecraft client = Minecraft.getInstance();
 		return CompletableFuture.supplyAsync(renderSupplier, PIPELINE)
-			.thenCompose(renderer -> onRenderThread(() -> render(renderer)))
-			.thenApplyAsync(image -> ssaa == 1 ? image : downsample(image, ssaa), PIPELINE)
+			.thenCompose(renderer -> SchematicImageUtil.onRenderThread(() -> render(renderer)))
+			.thenApplyAsync(image -> ssaa == 1 ? image : SchematicImageRenderer.downsample(image, ssaa), PIPELINE)
 			.thenApply(this::convertToByteArray)
 			.orTimeout(RENDER_TIMEOUT_SECS, TimeUnit.SECONDS)
 			.handle((imageByteArray, e) -> handleRenderExceptions(imageByteArray, e, client));

@@ -1,15 +1,20 @@
 package io.github.forgestove.create_cyber_goggles.content.forceOverlay;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import dev.ryanhcode.sable.api.physics.force.*;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.ryanhcode.sable.api.physics.force.ForceGroup;
+import dev.ryanhcode.sable.api.physics.force.ForceGroups;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
-import dev.ryanhcode.sable.companion.math.*;
-import dev.ryanhcode.sable.sublevel.*;
+import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import io.github.forgestove.create_cyber_goggles.CCG;
 import io.github.forgestove.create_cyber_goggles.CCGConfig.Aeronautics;
 import io.github.forgestove.create_cyber_goggles.content.forceOverlay.ForceClusterer.Cluster;
 import io.github.forgestove.create_cyber_goggles.foundation.gui.CCGRenderTypes;
+import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.util.Mods;
 import net.minecraft.client.Camera;
 import net.minecraft.client.gui.Font;
@@ -18,18 +23,29 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.network.chat.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage;
 import org.jetbrains.annotations.Nullable;
-import org.joml.*;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
+import org.joml.Matrix4fc;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
-import java.lang.Math;
-import java.util.*;
-
-import static io.github.forgestove.create_cyber_goggles.foundation.util.CCGUtil.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 /**
  * 为当前目标子层级在世界中渲染力箭头和质心标记。
  */
@@ -44,19 +60,22 @@ public class ForceOverlayRenderer {
 			+ 1];
 	private static final double[] SPHERE_SIN_PHI = new double[SPHERE_PHI + 1], SPHERE_COS_PHI = new double[SPHERE_PHI + 1];
 	private static final double[] SPHERE_SIN_THETA = new double[SPHERE_THETA + 1], SPHERE_COS_THETA = new double[SPHERE_THETA + 1];
+	// 去重叠位移逐帧缓动，避免重叠判定在边界处来回切换时标签瞬移
+	private static final Map<Long, Double> LABEL_SHIFTS = new HashMap<>();
 	// 世界标签缓存：仅在簇数据引用变化时重建（否则每帧重建 Component 会持续制造垃圾）
 	private static @Nullable Map<ResourceLocation, List<Cluster>> labelSource;
 	private static List<Label> labelCache = List.of();
 	public static void render(RenderLevelStageEvent event) {
 		if (event.getStage() != Stage.AFTER_LEVEL) return;
 		if (!CCG.config.aeronautics.forceOverlay.enableForceOverlay) return;
-		if (shouldSuppressInfo()) return;
-		LocalPlayer player = mc.player;
-		ClientLevel level = mc.level;
+		if (ClientUtil.shouldSuppressInfo() || ClientUtil.isInGUI()) return;
+		LocalPlayer player = ClientUtil.mc.player;
+		ClientLevel level = ClientUtil.mc.level;
 		if (player == null || level == null) return;
+		ForceOverlay.interpolate();
 		Camera camera = event.getCamera();
 		Matrix4fc modelViewMatrix = event.getModelViewMatrix();
-		BufferSource bufferSource = mc.renderBuffers().bufferSource();
+		BufferSource bufferSource = ClientUtil.mc.renderBuffers().bufferSource();
 		UUID targetId = ForceOverlay.currentTarget();
 		if (targetId == null) return;
 		SubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -85,13 +104,13 @@ public class ForceOverlayRenderer {
 				VertexConsumer consumer = bufferSource.getBuffer(fillType);
 				float r, g, b;
 				if (hasData) {
-					r = 0.75f;
-					g = 0.75f;
-					b = 0.75f;
+					r = 0.75F;
+					g = 0.75F;
+					b = 0.75F;
 				} else {
-					r = 1.0f;
-					g = 1.0f;
-					b = 1.0f;
+					r = 1.0F;
+					g = 1.0F;
+					b = 1.0F;
 				}
 				quadCube(poseStack, consumer, COM_HALF * scale, r, g, b);
 				bufferSource.endBatch(fillType);
@@ -110,14 +129,14 @@ public class ForceOverlayRenderer {
 	private static double overlayPixelScale(Vector3dc renderPos, Vec3 camPos) {
 		double minPx = CCG.config.aeronautics.forceOverlay.minOverlayPixelSize;
 		if (minPx <= 0) return 1.0;
-		int viewportHeight = mc.getWindow().getHeight();
+		int viewportHeight = ClientUtil.mc.getWindow().getHeight();
 		if (viewportHeight <= 0) return 1.0;
 		double dx = renderPos.x() - camPos.x;
 		double dy = renderPos.y() - camPos.y;
 		double dz = renderPos.z() - camPos.z;
 		double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		if (distance <= 0) return 1.0;
-		int fovDeg = mc.options.fov().get();
+		int fovDeg = ClientUtil.mc.options.fov().get();
 		double worldPerPixel = 2.0 * distance * Math.tan(Math.toRadians(fovDeg) * 0.5) / viewportHeight;
 		double minWorldEdge = minPx * worldPerPixel;
 		var nominalEdge = 0.16;
@@ -170,9 +189,9 @@ public class ForceOverlayRenderer {
 			ForceGroup group = ForceGroups.REGISTRY.get(key);
 			if (group == null) return;
 			int color = group.color();
-			float r = (float) (color >> 16 & 0xFF) / 255.0f;
-			float g = (float) (color >> 8 & 0xFF) / 255.0f;
-			float b = (float) (color & 0xFF) / 255.0f;
+			float r = (float) (color >> 16 & 0xFF) / 255.0F;
+			float g = (float) (color >> 8 & 0xFF) / 255.0F;
+			float b = (float) (color & 0xFF) / 255.0F;
 			for (Cluster cluster : value) {
 				ArrowDraw arrow = buildArrow(
 					cluster.pos(),
@@ -224,39 +243,109 @@ public class ForceOverlayRenderer {
 		if (clusters == null || clusters.isEmpty()) return;
 		List<Label> labels = labelsFor(clusters);
 		if (labels.isEmpty()) return;
-		Font font = mc.font;
+		Font font = ClientUtil.mc.font;
 		Vec3 camPos = camera.getPosition();
 		Pose3dc renderPose = clientSubLevel.renderPose();
 		Vector3dc subPos = renderPose.position();
 		var subOrient = new Quaternionf(renderPose.orientation());
 		BoundingBox3dc bbox = clientSubLevel.boundingBox();
 		double labelOffsetY = (bbox.maxY() - bbox.minY()) * 0.015;
-		// 保存子层级变换、重置为世界空间
-		poseStack.pushPose();
-		poseStack.last().pose().identity();
-		poseStack.last().normal().identity();
 		var textScaleF = (float) (0.01 * scale * config.worldLabelScale);
 		var cameraRot = new Quaternionf(camera.rotation());
 		var local = new Vector3d();
 		var world = new Vector3d();
+		int count = labels.size();
+		var worldPos = new Vector3d[count];
+		var viewX = new double[count];
+		var viewY = new double[count];
+		var shiftY = new double[count];
+		var invRot = new Quaternionf(cameraRot).conjugate();
+		var view = new Vector3d();
+		for (var i = 0; i < count; i++) {
+			labelWorldPos(labels.get(i), rotationPoint, labelOffsetY, subPos, subOrient, camPos, local, world);
+			worldPos[i] = new Vector3d(world);
+			invRot.transform(world, view);
+			viewX[i] = view.x;
+			viewY[i] = view.y;
+		}
+		// 屏幕空间去重叠：按视图 Y 排序，冲突的标签沿相机上方向依次堆叠
+		var order = new int[count];
+		for (var i = 0; i < count; i++) order[i] = i;
+		for (var i = 1; i < count; i++) {
+			int key = order[i];
+			int j = i - 1;
+			while (j >= 0 && viewY[order[j]] > viewY[key]) {
+				order[j + 1] = order[j];
+				j--;
+			}
+			order[j + 1] = key;
+		}
+		var placedX = new double[count];
+		var placedY = new double[count];
+		var placedHalfW = new double[count];
+		var placedCount = 0;
+		double labelHeight = 18 * textScaleF;
+		double padX = 4 * textScaleF;
+		for (var rank = 0; rank < count; rank++) {
+			int idx = order[rank];
+			Label label = labels.get(idx);
+			double halfW = label.width * 0.5 * textScaleF + padX;
+			double current = LABEL_SHIFTS.getOrDefault(label.key, 0.0);
+			double hysteresis = Math.abs(current) > labelHeight * 0.5 ? labelHeight * 0.25 : 0;
+			double y = viewY[idx];
+			while (true) {
+				var overlap = false;
+				for (var p = 0; p < placedCount; p++) {
+					if (Math.abs(viewX[idx] - placedX[p]) >= halfW + placedHalfW[p]) continue;
+					if (Math.abs(y - placedY[p]) >= labelHeight + hysteresis) continue;
+					overlap = true;
+					break;
+				}
+				if (!overlap) break;
+				y += labelHeight;
+			}
+			shiftY[idx] = y - viewY[idx];
+			placedX[placedCount] = viewX[idx];
+			placedY[placedCount] = y;
+			placedHalfW[placedCount] = halfW;
+			placedCount++;
+		}
+		var up = new Vector3d();
+		cameraRot.transform(new Vector3d(0, 1, 0), up);
+		var seen = new HashSet<Long>(count * 2);
+		for (var i = 0; i < count; i++) {
+			Label label = labels.get(i);
+			seen.add(label.key);
+			double current = LABEL_SHIFTS.getOrDefault(label.key, 0.0);
+			current += (shiftY[i] - current) * 0.25;
+			LABEL_SHIFTS.put(label.key, current);
+			worldPos[i].fma(current, up);
+		}
+		LABEL_SHIFTS.keySet().retainAll(seen);
+		// 保存子层级变换、重置为世界空间
+		poseStack.pushPose();
+		poseStack.last().pose().identity();
+		poseStack.last().normal().identity();
 		// 背景
 		VertexConsumer fillConsumer = bufferSource.getBuffer(CCGRenderTypes.OVERLAY_FILL);
-		for (Label l : labels) {
-			labelWorldPos(l, rotationPoint, labelOffsetY, subPos, subOrient, camPos, local, world);
+		for (var i = 0; i < count; i++) {
+			Label l = labels.get(i);
+			Vector3d p = worldPos[i];
 			poseStack.pushPose();
-			poseStack.translate(world.x, world.y, world.z);
+			poseStack.translate(p.x, p.y, p.z);
 			poseStack.mulPose(cameraRot);
 			poseStack.scale(textScaleF, -textScaleF, textScaleF);
-			drawLabelBg(poseStack.last(), fillConsumer, l.width / 2f);
+			drawLabelBg(poseStack.last(), fillConsumer, l.width / 2F);
 			poseStack.popPose();
 		}
 		bufferSource.endBatch(CCGRenderTypes.OVERLAY_FILL);
 		// 文字
 		RenderSystem.disableCull();
-		for (Label l : labels) {
-			labelWorldPos(l, rotationPoint, labelOffsetY, subPos, subOrient, camPos, local, world);
+		for (var i = 0; i < count; i++) {
+			Label l = labels.get(i);
+			Vector3d p = worldPos[i];
 			poseStack.pushPose();
-			poseStack.translate(world.x, world.y, world.z);
+			poseStack.translate(p.x, p.y, p.z);
 			poseStack.mulPose(cameraRot);
 			poseStack.scale(textScaleF, -textScaleF, textScaleF);
 			int halfW = l.width / 2;
@@ -468,7 +557,7 @@ public class ForceOverlayRenderer {
 	/** 仅在簇数据引用变化时重建标签文本，避免每帧分配 Component / 格式化字符串。 */
 	private static List<Label> labelsFor(Map<ResourceLocation, List<Cluster>> clusters) {
 		if (clusters == labelSource) return labelCache;
-		Font font = mc.font;
+		Font font = ClientUtil.mc.font;
 		List<Label> out = new ArrayList<>();
 		clusters.forEach((key, value) -> {
 			if (!shouldShowForceGroup(key)) return;
@@ -476,7 +565,8 @@ public class ForceOverlayRenderer {
 			if (group == null) return;
 			int groupColor = group.color();
 			String groupName = group.name().getString();
-			for (Cluster cluster : value) {
+			for (var i = 0; i < value.size(); i++) {
+				Cluster cluster = value.get(i);
 				double mag = cluster.force().length();
 				if (mag < 1e-6) continue;
 				MutableComponent text = Component.empty()
@@ -484,7 +574,13 @@ public class ForceOverlayRenderer {
 					.append(Component.literal("：").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB0B0B0))))
 					.append(Component.literal(String.format(Locale.ROOT, "%.1f", mag) + " N")
 						.withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xFFFFFF))));
-				out.add(new Label(text, font.width(text), new Vector3d(cluster.pos()), new Vector3d(cluster.force()).div(mag)));
+				out.add(new Label(
+					text,
+					font.width(text),
+					new Vector3d(cluster.pos()),
+					new Vector3d(cluster.force()).div(mag),
+					labelKey(key, i)
+				));
 			}
 		});
 		labelSource = clusters;
@@ -515,8 +611,8 @@ public class ForceOverlayRenderer {
 		Matrix4f m = pose.pose();
 		float x = -halfW;
 		float width = 2 * halfW;
-		var y = 1f;
-		var height = 9f;
+		var y = 1F;
+		var height = 9F;
 		// 颜色参照 GUI：BG=0xC6C6C6, DARK=0x555555
 		int fillRgb = 0x101010, fillA = 0xB0;
 		int bdrRgb = 0x505050, bdrA = 0xE0;
@@ -548,20 +644,23 @@ public class ForceOverlayRenderer {
 		float g,
 		float b
 	) {
-		consumer.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(r, g, b, 1.0f);
-		consumer.addVertex(pose, (float) x2, (float) y2, (float) z2).setColor(r, g, b, 1.0f);
-		consumer.addVertex(pose, (float) x3, (float) y3, (float) z3).setColor(r, g, b, 1.0f);
+		consumer.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(r, g, b, 1.0F);
+		consumer.addVertex(pose, (float) x2, (float) y2, (float) z2).setColor(r, g, b, 1.0F);
+		consumer.addVertex(pose, (float) x3, (float) y3, (float) z3).setColor(r, g, b, 1.0F);
 	}
 	/** 绘制单个同色矩形（用于面板边框）。 */
 	private static void coloredQuad(Matrix4f m, VertexConsumer consumer, float x1, float y1, float x2, float y2, int rgb, int alpha) {
-		float r = (rgb >> 16 & 0xFF) / 255f, g = (rgb >> 8 & 0xFF) / 255f, b = (rgb & 0xFF) / 255f, a = alpha / 255f;
+		float r = (rgb >> 16 & 0xFF) / 255F, g = (rgb >> 8 & 0xFF) / 255F, b = (rgb & 0xFF) / 255F, a = alpha / 255F;
 		consumer.addVertex(m, x1, y1, 0).setColor(r, g, b, a);
 		consumer.addVertex(m, x2, y1, 0).setColor(r, g, b, a);
 		consumer.addVertex(m, x2, y2, 0).setColor(r, g, b, a);
 		consumer.addVertex(m, x1, y2, 0).setColor(r, g, b, a);
 	}
+	private static long labelKey(ResourceLocation group, int index) {
+		return (long) group.hashCode() << 32 ^ index & 0xFFFFFFFFL;
+	}
 	/** 已缓存的世界标签：文本与字体宽度只在簇数据变化时重建。 */
-	private record Label(Component text, int width, Vector3d pos, Vector3d forceDir) {}
+	private record Label(Component text, int width, Vector3d pos, Vector3d forceDir, long key) {}
 	private record ArrowDraw(
 		double bx,
 		double by,

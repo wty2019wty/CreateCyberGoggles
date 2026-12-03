@@ -27,7 +27,7 @@ import org.joml.Vector3d;
 
 import java.util.UUID;
 
-import static io.github.forgestove.create_cyber_goggles.foundation.util.CCGUtil.mc;
+import static io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil.mc;
 
 /**
  * 物理结构旋转控制器。

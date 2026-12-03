@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent.Post;
 
 import java.util.*;
 
-import static io.github.forgestove.create_cyber_goggles.foundation.util.CCGUtil.mc;
+import static io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil.mc;
 
 /**
  * 修复“配置项快捷键”在重启后失效的问题。
@@ -30,7 +30,7 @@ public final class ConfigTriggerKeybinds {
 	private ConfigTriggerKeybinds() {}
 
 	public static void tick(Post ignoredEvent) {
-		// 首个客户端 tick 执行一次；此时 CCGUtil.mc 已可用，配置也已从磁盘加载
+		// 首个客户端 tick 执行一次；此时 ClientUtil.mc 已可用，配置也已从磁盘加载
 		if (done) return;
 		done = true;
 		register();

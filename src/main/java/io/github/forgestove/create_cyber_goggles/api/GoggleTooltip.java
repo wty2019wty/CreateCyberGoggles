@@ -10,8 +10,10 @@ import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-import java.util.*;
-import java.util.function.*;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 public class GoggleTooltip {
 	public static final ResourceLocation NATIVE = Mods.create.rl("native");
 	private static final Logger LOGGER = LogUtils.getLogger();
@@ -89,7 +91,18 @@ public class GoggleTooltip {
 		boolean isPlayerSneaking,
 		@Nullable BooleanSupplier nativeFallback
 	) {
-		return REGISTRY.dispatch(new Context(tooltip, be, isPlayerSneaking), be.getClass(), nativeFallback);
+		return dispatch(be.getClass(), tooltip, be, isPlayerSneaking, nativeFallback);
+	}
+	/** 内部用：以指定类查表，仅限客户端调用。父类注册的条目只能由以该类分发的 mixin 命中。 */
+	@Internal
+	public static boolean dispatch(
+		Class<?> target,
+		List<Component> tooltip,
+		BlockEntity be,
+		boolean isPlayerSneaking,
+		@Nullable BooleanSupplier nativeFallback
+	) {
+		return REGISTRY.dispatch(new Context(tooltip, be, isPlayerSneaking), target, nativeFallback);
 	}
 	@FunctionalInterface
 	public interface Provider<T extends BlockEntity> {

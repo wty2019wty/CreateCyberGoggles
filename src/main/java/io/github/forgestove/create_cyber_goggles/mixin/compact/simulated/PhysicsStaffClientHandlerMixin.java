@@ -12,18 +12,21 @@ import io.github.forgestove.create_cyber_goggles.CCG;
 import io.github.forgestove.create_cyber_goggles.content.aeronautics.SubLevelTorqueRotation;
 import io.github.forgestove.create_cyber_goggles.content.goggles.ItemSwapUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.events.CCGKey;
+import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.*;
-import org.spongepowered.asm.mixin.*;
-import org.spongepowered.asm.mixin.injection.*;
+import org.joml.Quaterniond;
+import org.joml.Vector3dc;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import static io.github.forgestove.create_cyber_goggles.foundation.util.CCGUtil.mc;
 @Pseudo
 @Mixin(PhysicsStaffClientHandler.class)
 public abstract class PhysicsStaffClientHandlerMixin {
@@ -31,15 +34,13 @@ public abstract class PhysicsStaffClientHandlerMixin {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void tick(CallbackInfo ci) {
 		if (dragSession == null) return;
-		if (mc.player == null) return;
+		if (ClientUtil.mc.player == null) return;
 		if (!CCGKey.correctionSublevel.isDown()) return;
 		SubLevel subLevel = dragSession.dragSubLevel();
 		Vector3dc localAnchor = dragSession.dragLocalAnchor();
 		dragSession = new ClientDragSession(
 			subLevel,
-			localAnchor,
-			new Quaterniond(),
-			clampDistance(mc.player.getEyePosition()
+			localAnchor, new Quaterniond(), clampDistance(ClientUtil.mc.player.getEyePosition()
 				.distanceTo(subLevel.logicalPose().transformPosition(JOMLConversion.toMojang(localAnchor))))
 		);
 	}
@@ -55,7 +56,7 @@ public abstract class PhysicsStaffClientHandlerMixin {
 	private void captureDragStartFace(PhysicsStaffAction action, CallbackInfo ci) {
 		if (action != PhysicsStaffAction.START_DRAG || dragSession != null) return;
 		SubLevelTorqueRotation.clearDragStartFace();
-		LocalPlayer player = mc.player;
+		LocalPlayer player = ClientUtil.mc.player;
 		if (player == null || !PhysicsStaffItem.isHolding(player)) return;
 		HitResult hit = player.pick(PhysicsStaffItem.RANGE, 1.0F, false);
 		if (!(hit instanceof BlockHitResult blockHit) || blockHit.getType() != HitResult.Type.BLOCK) return;
@@ -70,12 +71,12 @@ public abstract class PhysicsStaffClientHandlerMixin {
 		InteractionHand hand,
 		Operation<Void> original
 	) {
-		if (CCG.config.aeronautics.enablePhysicsStaff && mc.player != null && !mc.player.isCreative() && ItemSwapUtil.isSwapped()) return;
+		if (CCG.config.aeronautics.enablePhysicsStaff && ClientUtil.mc.player != null && !ClientUtil.mc.player.isCreative() && ItemSwapUtil.isSwapped()) return;
 		original.call(subLevel, hitLocation, player, hand);
 	}
 	@WrapMethod(method = "stopDragging")
 	public void wrapSendStopPacket(Operation<Void> original) {
-		if (CCG.config.aeronautics.enablePhysicsStaff && mc.player != null && !mc.player.isCreative() && ItemSwapUtil.isSwapped()) return;
+		if (CCG.config.aeronautics.enablePhysicsStaff && ClientUtil.mc.player != null && !ClientUtil.mc.player.isCreative() && ItemSwapUtil.isSwapped()) return;
 		original.call();
 	}
 }

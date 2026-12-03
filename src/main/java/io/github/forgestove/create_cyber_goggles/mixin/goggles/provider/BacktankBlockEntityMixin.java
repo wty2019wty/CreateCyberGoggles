@@ -12,8 +12,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import org.spongepowered.asm.mixin.*;
-import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
@@ -21,8 +25,6 @@ import java.util.List;
 public abstract class BacktankBlockEntityMixin extends KineticBlockEntity
 	implements IHaveGoggleInformation, BacktankTooltipData, Self<BacktankBlockEntity> {
 	@Unique public int ccg$prevAirLevel;
-	@Shadow public int airLevel;
-	@Shadow public int airLevelTimer;
 	@Unique private int ccg$leftTick;
 	@Shadow private int capacityEnchantLevel;
 	public BacktankBlockEntityMixin(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
@@ -43,16 +45,16 @@ public abstract class BacktankBlockEntityMixin extends KineticBlockEntity
 	@Inject(method = "tick", at = @At(value = "RETURN", ordinal = 3))
 	public void tick(CallbackInfo ci, @Local(name = "max") int max) {
 		if (!CCG.config.goggles.enhancedInfo) return;
-		if (airLevel == max) return;
-		ccg$prevAirLevel = airLevel;
+		if (thiz().airLevel == max) return;
+		ccg$prevAirLevel = thiz().airLevel;
 		float abs = Math.abs(getSpeed());
 		int increment = Mth.clamp(((int) abs - 100) / 20, 1, 5);
-		airLevel = Math.min(max, airLevel + increment);
-		airLevelTimer = Mth.clamp((int) (128f - abs / 5f) - 108, 0, 20);
-		ccg$leftTick = (max - airLevel) / increment * Math.max(1, airLevelTimer);
+		thiz().airLevel = Math.min(max, thiz().airLevel + increment);
+		thiz().airLevelTimer = Mth.clamp((int) (128F - abs / 5F) - 108, 0, 20);
+		ccg$leftTick = (max - thiz().airLevel) / increment * Math.max(1, thiz().airLevelTimer);
 	}
 	@ModifyVariable(method = "read", at = @At("STORE"), name = "prev")
 	private int modifyPrev(int prev) {
-		return ccg$prevAirLevel;
+		return CCG.config.goggles.enhancedInfo ? ccg$prevAirLevel : prev;
 	}
 }

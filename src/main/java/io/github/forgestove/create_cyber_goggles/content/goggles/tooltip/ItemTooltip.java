@@ -2,41 +2,65 @@ package io.github.forgestove.create_cyber_goggles.content.goggles.tooltip;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Either;
 import com.mojang.logging.LogUtils;
-import com.simibubi.create.*;
-import com.simibubi.create.content.equipment.armor.*;
+import com.simibubi.create.AllDataComponents;
+import com.simibubi.create.AllItems;
+import com.simibubi.create.content.equipment.armor.BacktankItem;
+import com.simibubi.create.content.equipment.armor.BacktankUtil;
+import com.simibubi.create.content.equipment.armor.DivingBootsItem;
 import com.simibubi.create.content.equipment.goggles.GogglesItem;
 import com.simibubi.create.content.equipment.wrench.WrenchItem;
+import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.belt.transport.BeltInventory;
+import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
+import com.simibubi.create.content.kinetics.fan.processing.FanProcessingType;
+import com.simibubi.create.content.logistics.depot.DepotBehaviour;
+import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
 import io.github.forgestove.create_cyber_goggles.CCG;
 import io.github.forgestove.create_cyber_goggles.CCGConfig.Schematic.Preview;
-import io.github.forgestove.create_cyber_goggles.api.*;
+import io.github.forgestove.create_cyber_goggles.api.AutoTooltipRenderer;
+import io.github.forgestove.create_cyber_goggles.api.TooltipRenderer;
 import io.github.forgestove.create_cyber_goggles.compat.simulated.NavigationDistanceHelper;
+import io.github.forgestove.create_cyber_goggles.content.goggles.FanProcessingTracker;
+import io.github.forgestove.create_cyber_goggles.content.goggles.FanProcessingTracker.ProcessingInfo;
+import io.github.forgestove.create_cyber_goggles.content.goggles.GoggleTooltipUtil;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.TooltipComponentUtil.MarkerSplit;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientFluidEntryTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientFluidEntryTooltipComponent.FluidEntryTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientSchematicPreviewTooltipComponent.SchematicPreviewTooltip;
 import io.github.forgestove.create_cyber_goggles.foundation.events.CCGKey;
-import io.github.forgestove.create_cyber_goggles.foundation.lang.*;
+import io.github.forgestove.create_cyber_goggles.foundation.lang.CCGCreateLang;
+import io.github.forgestove.create_cyber_goggles.foundation.lang.CCGLang;
+import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.util.Mods;
+import io.github.forgestove.create_cyber_goggles.mixin.accessor.DepotBehaviourAccessor;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.*;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.tooltip.*;
-import net.minecraft.network.chat.*;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.event.RenderTooltipEvent.*;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent.GatherComponents;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent.Pre;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import net.neoforged.neoforge.fluids.*;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
-import org.jetbrains.annotations.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2ic;
 import org.slf4j.Logger;
 
-import java.util.*;
-
-import static io.github.forgestove.create_cyber_goggles.foundation.util.CCGUtil.*;
+import java.util.ArrayList;
+import java.util.List;
 public class ItemTooltip {
 	public final static List<TooltipRenderer> OVERLAY_RENDERERS = new ArrayList<>();
 	private static final Logger LOGGER = LogUtils.getLogger();
@@ -58,9 +82,10 @@ public class ItemTooltip {
 	}
 	public static void itemTooltip(@NotNull ItemTooltipEvent event) {
 		if (!CCG.config.tooltip.extraItemTooltip) return;
-		if (shouldSuppressInfo()) return;
+		if (ClientUtil.shouldSuppressInfo()) return;
 		ItemStack stack = event.getItemStack();
 		List<Component> tooltip = event.getToolTip();
+		fanProcessing(stack, tooltip);
 		goggles(stack, tooltip);
 		backtank(stack, tooltip);
 		divingBoots(stack, tooltip);
@@ -69,11 +94,43 @@ public class ItemTooltip {
 		navigationDistance(stack, tooltip);
 		schematicPreview(stack, tooltip);
 	}
+	private static void fanProcessing(@NotNull ItemStack stack, @NotNull List<Component> tooltip) {
+		if (!CCG.config.tooltip.fanProcessing) return;
+		Level level = ClientUtil.mc.level;
+		if (level == null) return;
+		FanProcessingType type = null;
+		ProcessingInfo info = null;
+		if (ClientUtil.getBlockEntity() instanceof BeltBlockEntity belt) {
+			BeltInventory inventory = belt.getInventory();
+			if (inventory != null) {
+				TransportedItemStack item = inventory.getStackAtOffset(belt.index);
+				if (item != null && item.stack == stack) {
+					type = FanProcessingTracker.itemType(item, level);
+					info = FanProcessingTracker.itemInfo(item, level);
+				}
+			}
+		} else if (ClientUtil.getBlockEntity() instanceof DepotBlockEntity depot) {
+			DepotBehaviour behaviour = depot.getBehaviour(DepotBehaviour.TYPE);
+			if (behaviour != null) {
+				TransportedItemStack item = ((DepotBehaviourAccessor) behaviour).getHeldItem();
+				if (item != null && item.stack == stack) {
+					type = FanProcessingTracker.itemType(item, level);
+					info = FanProcessingTracker.itemInfo(item, level);
+				}
+			}
+		} else if (ClientUtil.getEntity() instanceof ItemEntity itemEntity && itemEntity.getItem() == stack) {
+			int id = itemEntity.getId();
+			type = FanProcessingTracker.entityType(id, level);
+			info = FanProcessingTracker.entityInfo(id, level);
+		}
+		if (type == null || info == null || info.remainingTicks() <= 0) return;
+		tooltip.addAll(Math.min(1, tooltip.size()), GoggleTooltipUtil.fanProcessingLines(type, info));
+	}
 	private static void goggles(@NotNull ItemStack stack, List<Component> tooltip) {
 		if (!CCG.config.tooltip.goggles) return;
 		if (!(stack.getItem() instanceof GogglesItem)) return;
-		if (mc.player == null) return;
-		CCGLang.of().enabled(GogglesItem.isWearingGoggles(mc.player)).addTo(1, tooltip);
+		if (ClientUtil.mc.player == null) return;
+		CCGLang.of().enabled(GogglesItem.isWearingGoggles(ClientUtil.mc.player)).addTo(1, tooltip);
 	}
 	private static void backtank(@NotNull ItemStack stack, List<Component> tooltip) {
 		if (!CCG.config.tooltip.backtank) return;
@@ -134,8 +191,12 @@ public class ItemTooltip {
 		tooltip.add(index, CCGKey.hint(CCGLang.translateDirect("gui.schematicPreview.altHint", CCGKey.keyName("Alt", alt))));
 		if (!alt) return;
 		MutableComponent marker = Component.empty();
-		int width = Mth.clamp(mc.getWindow().getGuiScaledWidth() - PREVIEW_EDGE_PADDING, PREVIEW_MIN_SIZE, preview.sidePanelWidth);
-		int height = Mth.clamp(mc.getWindow().getGuiScaledHeight() - PREVIEW_TEXT_HEIGHT, PREVIEW_MIN_SIZE, preview.maxHeight);
+		int width = Mth.clamp(
+			ClientUtil.mc.getWindow().getGuiScaledWidth() - PREVIEW_EDGE_PADDING,
+			PREVIEW_MIN_SIZE,
+			preview.sidePanelWidth
+		);
+		int height = Mth.clamp(ClientUtil.mc.getWindow().getGuiScaledHeight() - PREVIEW_TEXT_HEIGHT, PREVIEW_MIN_SIZE, preview.maxHeight);
 		TooltipComponentUtil.SCHEMATIC_PREVIEW_MAP.put(marker, new SchematicPreviewTooltip(fileName, width, height));
 		tooltip.add(index + 1, marker);
 	}
@@ -146,7 +207,12 @@ public class ItemTooltip {
 			if (!(element.left().orElse(null) instanceof Component comp)) continue;
 			FluidEntryTooltipComponent fluid = TooltipComponentUtil.peekFluidEntry(comp);
 			if (fluid == null) continue;
-			int preferred = ClientFluidEntryTooltipComponent.preferredBarWidth(mc.font, fluid.fluid(), fluid.capacityMb(), fluid.label());
+			int preferred = ClientFluidEntryTooltipComponent.preferredBarWidth(
+				ClientUtil.mc.font,
+				fluid.fluid(),
+				fluid.capacityMb(),
+				fluid.label()
+			);
 			if (preferred > sharedBarWidth) sharedBarWidth = preferred;
 		}
 		for (var i = 0; i < elements.size(); ) {

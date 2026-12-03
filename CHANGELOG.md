@@ -1,5 +1,1 @@
-- Fix particle rendering
-- Fix EMI compatibility
-- Improve the filter preview
-- Improve logging
-- Improve outline rendering for Encased Fans and Nozzles
+- Fix item swap
