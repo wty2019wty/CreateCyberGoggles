@@ -1,1 +1,4 @@
-- Update flexConfig to 0.4.2
+- New Crowdin translations by GitHub Action
+- Add missing information of the hose pulley
+- Fix the issue where ClientItemListTooltipComponent does not render ItemDecorations
+- Add packager information prompts compatible with Create: FluidLogistics

@@ -8,6 +8,8 @@ import io.github.forgestove.create_cyber_goggles.CCG;
 import io.github.forgestove.create_cyber_goggles.api.FilterPreview;
 import io.github.forgestove.create_cyber_goggles.content.goggles.TableClothUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
+import io.github.forgestove.create_cyber_goggles.foundation.util.ScrollIndex;
+import io.github.forgestove.create_cyber_goggles.foundation.util.ScrollableIndex;
 import io.github.forgestove.flexconfig.api.client.FlexConfigScreenFactory;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -46,13 +48,27 @@ public class KeyInputEvents {
 		tryScrollClipboardPage(event);
 	}
 	private static void clothStore(MouseScrollingEvent event) {
-		if (!CCG.config.goggles.betterStoreInfo) return;
 		if (!CCGKey.toggleItemOverlay.isDown()) return;
-		TableClothBlockEntity tcbe = ClientUtil.getBlockEntity(TableClothBlockEntity.class);
-		if (tcbe == null) return;
-		if (TableClothUtil.getItems(tcbe).size() <= 1) return;
 		if (ClientUtil.hasActivedValueBox()) return;
-		TableClothUtil.scrollDeltaY = (int) event.getScrollDeltaY();
+		if (CCG.config.goggles.betterStoreInfo) {
+			TableClothBlockEntity tcbe = ClientUtil.getBlockEntity(TableClothBlockEntity.class);
+			double delta = event.getScrollDeltaY();
+			if (tcbe != null && TableClothUtil.getItems(tcbe).size() > 1 && delta != 0) {
+				ScrollIndex.add(delta);
+				event.setCanceled(true);
+				return;
+			}
+		}
+		if (!CCG.config.overlay.renderItemOverlay || !CCG.config.goggles.gameMode.enableGoggles) return;
+		if (ClientUtil.shouldSuppressInfo()) return;
+		Object target = ClientUtil.getBlockEntity();
+		if (target == null) target = ClientUtil.getEntity();
+		if (!(target instanceof ScrollableIndex scrollable)) return;
+		List<ItemStack> items = scrollable.ccg$getScrollItems();
+		if (items.size() <= 1) return;
+		double delta = event.getScrollDeltaY();
+		if (delta == 0) return;
+		ScrollIndex.add(delta);
 		event.setCanceled(true);
 	}
 	private static void tryScrollClipboardPage(MouseScrollingEvent event) {

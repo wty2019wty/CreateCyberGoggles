@@ -8,7 +8,7 @@ import com.simibubi.create.infrastructure.config.CClient;
 import io.github.forgestove.create_cyber_goggles.CCG;
 import io.github.forgestove.create_cyber_goggles.CCGConfig.Overlay;
 import io.github.forgestove.create_cyber_goggles.api.ItemRenderable;
-import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.TooltipComponentUtil.MarkerSplit;
+import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.marker.MarkerSplit;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.TooltipTheme.Theme;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientFluidEntryTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientFluidEntryTooltipComponent.FluidEntryTooltipComponent;
@@ -18,6 +18,8 @@ import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.compone
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientItemEntryTooltipComponent.ItemEntryTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientItemListTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientItemListTooltipComponent.ItemListTooltipComponent;
+import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientItemRowTooltipComponent;
+import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientItemRowTooltipComponent.ItemRowTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientSchematicPreviewTooltipComponent;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.component.ClientSchematicPreviewTooltipComponent.SchematicPreviewTooltip;
 import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
@@ -192,8 +194,10 @@ public class TooltipOverlay {
 					)));
 				case ItemEntryTooltipComponent(var stack, var indent, var label) ->
 					components.add(new ClientItemEntryTooltipComponent(new ItemEntryTooltipComponent(stack, indent, label)));
-				case ItemListTooltipComponent(var items, var indent, var maxColumns) ->
-					components.add(new ClientItemListTooltipComponent(new ItemListTooltipComponent(items, indent, maxColumns)));
+				case ItemRowTooltipComponent(var stack, var indent, var left, var right) ->
+					components.add(new ClientItemRowTooltipComponent(new ItemRowTooltipComponent(stack, indent, left, right)));
+				case ItemListTooltipComponent(var items, var indent, var maxColumns, var box) ->
+					components.add(new ClientItemListTooltipComponent(new ItemListTooltipComponent(items, indent, maxColumns, box)));
 				case FluidListTooltipComponent(var fluids, var indent, var maxColumns) ->
 					components.add(new ClientFluidListTooltipComponent(new FluidListTooltipComponent(fluids, indent, maxColumns)));
 				case SchematicPreviewTooltip preview -> components.add(new ClientSchematicPreviewTooltipComponent(preview));
@@ -250,7 +254,7 @@ public class TooltipOverlay {
 			component.renderImage(ClientUtil.mc.font, tooltipX, textY, gui);
 			textY += component.getHeight() + (i == 0 ? 2 : 0);
 		}
-		if (!itemStack.isEmpty()) OverlayManager.upperBottom = Math.max(OverlayManager.upperBottom, tooltipY + tooltipHeight);
+		if (!itemStack.isEmpty()) OverlayLayoutManager.INSTANCE.reserve(tooltipX, tooltipY, tooltipWidth, tooltipHeight);
 		pose.popPose();
 	}
 }

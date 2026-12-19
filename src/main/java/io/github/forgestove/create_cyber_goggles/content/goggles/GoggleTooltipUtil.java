@@ -16,20 +16,30 @@ import com.simibubi.create.content.kinetics.base.IRotate.StressImpact;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
 import com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlockEntity;
+import com.simibubi.create.content.kinetics.deployer.DeployerBlockEntity;
 import com.simibubi.create.content.kinetics.fan.AirCurrent;
 import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
 import com.simibubi.create.content.kinetics.fan.NozzleBlockEntity;
 import com.simibubi.create.content.kinetics.fan.processing.FanProcessingType;
 import com.simibubi.create.content.kinetics.millstone.MillingRecipe;
 import com.simibubi.create.content.kinetics.millstone.MillstoneBlockEntity;
+import com.simibubi.create.content.kinetics.saw.SawBlockEntity;
 import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.chute.ChuteBlockEntity;
 import com.simibubi.create.content.logistics.depot.DepotBehaviour;
 import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
 import com.simibubi.create.content.logistics.depot.DepotItemHandler;
+import com.simibubi.create.content.logistics.packager.InventorySummary;
+import com.simibubi.create.content.logistics.packager.PackagerBlock;
+import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
+import com.simibubi.create.content.logistics.packager.repackager.RepackagerBlockEntity;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterBlockEntity;
+import com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity;
+import com.simibubi.create.content.logistics.tunnel.BrassTunnelBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlockEntity;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlockEntity.FuelType;
+import com.simibubi.create.content.processing.recipe.ProcessingInventory;
 import com.simibubi.create.content.redstone.diodes.BrassDiodeBlockEntity;
 import com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity;
 import com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity.State;
@@ -44,18 +54,23 @@ import io.github.forgestove.create_cyber_goggles.content.goggles.FanProcessingTr
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.BacktankTooltipData;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.BasinTooltipData;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.BeltTooltipData;
+import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.ChuteTooltipData;
+import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.DeployerTooltipData;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.FluidTankDeltaData;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.HosePulleyTooltipData;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.NozzleTooltipData;
 import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.PulseTooltipData;
+import io.github.forgestove.create_cyber_goggles.content.goggles.tooltip.data.StockTickerTooltipData;
 import io.github.forgestove.create_cyber_goggles.foundation.events.CCGKey;
 import io.github.forgestove.create_cyber_goggles.foundation.lang.CCGCreateLang;
 import io.github.forgestove.create_cyber_goggles.foundation.lang.CCGLang;
 import io.github.forgestove.create_cyber_goggles.foundation.lang.CCGLangBuilder;
 import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
+import io.github.forgestove.create_cyber_goggles.foundation.util.Index;
 import io.github.forgestove.create_cyber_goggles.foundation.util.Mods;
 import io.github.forgestove.create_cyber_goggles.mixin.accessor.KineticBlockEntityAccessor;
 import io.github.forgestove.create_cyber_goggles.mixin.accessor.RotationPropagatorAccessor;
+import net.createmod.catnip.data.Iterate;
 import net.createmod.catnip.lang.LangBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
@@ -68,6 +83,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -192,7 +208,8 @@ public class GoggleTooltipUtil {
 			default -> ChatFormatting.DARK_PURPLE;
 		};
 		CCGLang.of().translate("tooltip.burnerState").forGoggles(tooltip);
-		CCGLang.of().translate("tooltip.leftTime", ChatFormatting.GRAY)
+		CCGLang.of()
+			.translate("tooltip.leftTime", ChatFormatting.GRAY)
 			.text(isCreative ? "∞" : String.valueOf(remainingBurnTime / 20), format)
 			.text(" / %d ".formatted(BlazeBurnerBlockEntity.INSERTION_THRESHOLD))
 			.seconds()
@@ -244,7 +261,8 @@ public class GoggleTooltipUtil {
 		int capacityEnchantLevel = data.ccg$getCapacityEnchantLevel();
 		int leftTick = data.ccg$getLeftTick();
 		CCGCreateLang.translate("gui.goggles.fluid_container").forGoggles(tooltip);
-		CCGCreateLang.translate("gui.goggles.fluid_container.capacity").style(ChatFormatting.GRAY)
+		CCGCreateLang.translate("gui.goggles.fluid_container.capacity")
+			.style(ChatFormatting.GRAY)
 			.add(CCGLang.of().fraction(be.airLevel, BacktankUtil.maxAir(capacityEnchantLevel)).component())
 			.forGoggles(tooltip);
 		if (be.getSpeed() == 0 || leftTick == 0) return false;
@@ -318,20 +336,26 @@ public class GoggleTooltipUtil {
 		CCGLang.of().fraction(state, maxState).forGoggles(tooltip);
 		return true;
 	}
-	public static boolean depot(List<Component> tooltip, DepotBlockEntity be) {
-		if (!CCG.config.tooltip.depot) return false;
+	public static List<ItemStack> depotContents(DepotBlockEntity be) {
 		DepotBehaviour behaviour = be.getBehaviour(DepotBehaviour.TYPE);
-		if (behaviour == null) return false;
+		if (behaviour == null) return List.of();
 		DepotItemHandler itemHandler = behaviour.itemHandler;
-		if (itemHandler == null) return false;
+		if (itemHandler == null) return List.of();
 		var stacks = new ArrayList<ItemStack>();
+		ItemStack held = be.getHeldItem();
+		if (!held.isEmpty()) stacks.add(held);
 		for (var i = 1; i < itemHandler.getSlots(); i++) {
 			ItemStack stack = itemHandler.getStackInSlot(i);
 			if (!stack.isEmpty()) stacks.add(stack);
 		}
-		if (stacks.isEmpty()) return false;
+		return stacks;
+	}
+	public static boolean depot(List<Component> tooltip, DepotBlockEntity be) {
+		if (!CCG.config.tooltip.depot) return false;
+		List<ItemStack> stacks = depotContents(be);
+		if (stacks.size() <= 1) return false;
 		CCGLang.of().translate("tooltip.content").forGoggles(tooltip);
-		stacks.forEach(stack -> CCGLang.of().itemEntry(stack, CCGLang.of().itemName(stack).component()).forGoggles(tooltip, 1));
+		itemRows(tooltip, stacks, be instanceof Index index ? index : null);
 		return true;
 	}
 	public static boolean redstoneRequester(List<Component> tooltip, RedstoneRequesterBlockEntity be) {
@@ -341,8 +365,36 @@ public class GoggleTooltipUtil {
 		var stacks = new ArrayList<ItemStack>();
 		bigStacks.forEach(bigStack -> stacks.add(bigStack.stack.copyWithCount(bigStack.count)));
 		CCGLang.of().translate("tooltip.content").forGoggles(tooltip);
-		CCGLang.of().itemList(stacks, stacks.size() > 9 ? 9 : 3).forGoggles(tooltip);
+		CCGLang.of().boxItemList(stacks).forGoggles(tooltip);
 		return true;
+	}
+	public static boolean packager(List<Component> tooltip, PackagerBlockEntity be) {
+		if (!CCG.config.tooltip.packager) return false;
+		if (be instanceof RepackagerBlockEntity) return false;
+		if (be.getBlockState().getOptionalValue(PackagerBlock.LINKED).orElse(false)) return false;
+		String address = scanSignAddress(be);
+		if (address.isBlank()) address = be.signBasedAddress;
+		if (address.isBlank()) return false;
+		CCGLang.of().translate("tooltip.packagerTitle", ChatFormatting.WHITE).forGoggles(tooltip);
+		CCGLang.of().translate("tooltip.packagerAddress", ChatFormatting.GRAY).forGoggles(tooltip);
+		CCGLang.of().text(address, ChatFormatting.GOLD).forGoggles(tooltip, 1);
+		return true;
+	}
+	private static String scanSignAddress(PackagerBlockEntity be) {
+		Level level = be.getLevel();
+		if (level == null) return "";
+		for (Direction side : Iterate.directions) {
+			if (!(level.getBlockEntity(be.getBlockPos().relative(side)) instanceof SignBlockEntity sign)) continue;
+			for (boolean front : Iterate.trueAndFalse) {
+				var address = new StringBuilder();
+				for (Component line : sign.getText(front).getMessages(false)) {
+					String text = line.getString();
+					if (!text.isBlank()) address.append(text.trim()).append(' ');
+				}
+				if (!address.isEmpty()) return address.toString().trim();
+			}
+		}
+		return "";
 	}
 	public static boolean basin(List<Component> tooltip, BasinBlockEntity be) {
 		var data = (BasinTooltipData) be;
@@ -360,6 +412,72 @@ public class GoggleTooltipUtil {
 		addFluids(tooltip, outputFluids, outputCapacities, CCGLang.of().translate("tooltip.outputFluids", ChatFormatting.GRAY));
 		return true;
 	}
+	public static boolean brassTunnel(List<Component> tooltip, BrassTunnelBlockEntity be) {
+		List<ItemStack> stacks = be.grabAllStacksOfGroup(true);
+		if (stacks == null || stacks.isEmpty()) return false;
+		CCGCreateLang.translate("tooltip.brass_tunnel.contains").style(ChatFormatting.WHITE).forGoggles(tooltip);
+		itemRows(tooltip, stacks, be instanceof Index index ? index : null);
+		CCGCreateLang.translate("tooltip.brass_tunnel.retrieve").style(ChatFormatting.DARK_GRAY).forGoggles(tooltip);
+		return true;
+	}
+	public static boolean chute(List<Component> tooltip, ChuteBlockEntity be) {
+		var data = (ChuteTooltipData) be;
+		float pull = data.ccg$getPull();
+		float push = data.ccg$getPush();
+		boolean downward = be.getItemMotion() < 0;
+		CCGCreateLang.translate("tooltip.chute.header").forGoggles(tooltip);
+		if (pull == 0 && push == 0)
+			CCGCreateLang.translate("tooltip.chute.no_fans_attached").style(ChatFormatting.GRAY).forGoggles(tooltip);
+		if (pull > 0) CCGCreateLang.translate("tooltip.chute.fans_pull_up").style(ChatFormatting.GRAY).forGoggles(tooltip);
+		else if (pull < 0) CCGCreateLang.translate("tooltip.chute.fans_push_down").style(ChatFormatting.GRAY).forGoggles(tooltip);
+		if (push > 0) CCGCreateLang.translate("tooltip.chute.fans_push_up").style(ChatFormatting.GRAY).forGoggles(tooltip);
+		else if (push < 0) CCGCreateLang.translate("tooltip.chute.fans_pull_down").style(ChatFormatting.GRAY).forGoggles(tooltip);
+		if (downward) CCGCreateLang.text("-> ")
+			.add(CCGCreateLang.translate("tooltip.chute.items_move_down"))
+			.style(ChatFormatting.YELLOW)
+			.forGoggles(tooltip);
+		else CCGCreateLang.text("-> ")
+			.add(CCGCreateLang.translate("tooltip.chute.items_move_up"))
+			.style(ChatFormatting.YELLOW)
+			.forGoggles(tooltip);
+		ItemStack item = be.getItem();
+		if (!item.isEmpty()) CCGLang.of().itemRow(
+			item,
+			CCGLang.of().translate("tooltip.chuteContains", ChatFormatting.GREEN).component(),
+			CCGLang.of().itemName(item).component()
+		).forGoggles(tooltip);
+		return true;
+	}
+	public static boolean deployer(List<Component> tooltip, DeployerBlockEntity be) {
+		var data = (DeployerTooltipData) be;
+		CCGCreateLang.translate("tooltip.deployer.header").forGoggles(tooltip);
+		if (data.ccg$isUsing()) CCGCreateLang.translate("tooltip.deployer.using").style(ChatFormatting.YELLOW).forGoggles(tooltip);
+		else CCGCreateLang.translate("tooltip.deployer.punching").style(ChatFormatting.YELLOW).forGoggles(tooltip);
+		ItemStack held = data.ccg$getHeldItem();
+		if (!held.isEmpty()) CCGLang.of().itemRow(
+			held,
+			CCGLang.of().translate("tooltip.deployerContains", ChatFormatting.GREEN).component(),
+			CCGLang.of().itemName(held).component()
+		).forGoggles(tooltip);
+		return true;
+	}
+	public static boolean stockTicker(List<Component> tooltip, StockTickerBlockEntity be) {
+		var payments = ((StockTickerTooltipData) be).ccg$getReceivedPayments();
+		if (payments.isEmpty()) return false;
+		if (!be.behaviour.mayAdministrate(ClientUtil.mc.player)) return false;
+		CCGCreateLang.translate("stock_ticker.contains_payments").style(ChatFormatting.WHITE).forGoggles(tooltip);
+		var summary = new InventorySummary();
+		for (var i = 0; i < payments.getSlots(); i++) summary.add(payments.getStackInSlot(i));
+		for (BigItemStack entry : summary.getStacksByCount())
+			CCGLang.of()
+				.itemEntry(
+					entry.stack.copyWithCount(entry.count),
+					CCGLang.of().itemName(entry.stack).style(ChatFormatting.GREEN).component()
+				)
+				.forGoggles(tooltip);
+		CCGCreateLang.translate("stock_ticker.click_to_retrieve").style(ChatFormatting.GRAY).forGoggles(tooltip);
+		return true;
+	}
 	private static List<ItemStack> collectItems(IItemHandler inventory) {
 		var items = new ArrayList<ItemStack>();
 		for (var slot = 0; slot < inventory.getSlots(); slot++) {
@@ -368,6 +486,38 @@ public class GoggleTooltipUtil {
 			items.add(stack.copy());
 		}
 		return items;
+	}
+	private static List<ItemStack> collectOutputs(ProcessingInventory inventory) {
+		var items = new ArrayList<ItemStack>();
+		for (var slot = 1; slot < inventory.getSlots(); slot++) {
+			ItemStack stack = inventory.getStackInSlot(slot);
+			if (stack.isEmpty()) continue;
+			items.add(stack.copy());
+		}
+		return items;
+	}
+	public static List<ItemStack> sawContents(SawBlockEntity be) {
+		return collectItems(be.inventory);
+	}
+	public static List<ItemStack> crushingContents(CrushingWheelControllerBlockEntity be) {
+		return collectItems(be.inventory);
+	}
+	public static List<ItemStack> millstoneContents(MillstoneBlockEntity be) {
+		var items = new ArrayList<ItemStack>();
+		ItemStack input = be.inputInv.getStackInSlot(0);
+		if (!input.isEmpty()) items.add(input.copy());
+		items.addAll(collectItems(be.outputInv));
+		return items;
+	}
+	private static void itemRows(List<Component> tooltip, List<ItemStack> items, @Nullable Index index) {
+		int selected = index == null ? -1 : Math.floorMod(index.ccg$getIndex(), items.size());
+		for (var i = 0; i < items.size(); i++) {
+			ItemStack stack = items.get(i);
+			ChatFormatting style = i == selected ? ChatFormatting.WHITE : ChatFormatting.GRAY;
+			CCGLang.of()
+				.itemRow(stack, CCGLang.of().text("> ", style).component(), CCGLang.of().itemName(stack).component())
+				.forGoggles(tooltip, 1);
+		}
 	}
 	private static List<FluidStack> collectFluids(@Nullable SmartFluidTankBehaviour tank, List<Integer> capacities) {
 		var fluids = new ArrayList<FluidStack>();
@@ -384,6 +534,7 @@ public class GoggleTooltipUtil {
 	}
 	public static boolean hosePulley(List<Component> tooltip, HosePulleyBlockEntity be) {
 		var data = (HosePulleyTooltipData) be;
+		CCGCreateLang.translate("gui.goggles.fluid_container").forGoggles(tooltip);
 		CCGLang.of().fluidEntry(data.ccg$getTankFluid(), data.ccg$getTankCapacity()).forGoggles(tooltip);
 		return true;
 	}
@@ -406,8 +557,22 @@ public class GoggleTooltipUtil {
 			CCGLang.of().fluidEntry(fluidStack, capacityMb).forGoggles(tooltip, 1);
 		}
 	}
+	public static boolean saw(List<Component> tooltip, SawBlockEntity be) {
+		List<ItemStack> items = sawContents(be);
+		if (items.size() <= 1) return false;
+		CCGLang.of().translate("tooltip.content").forGoggles(tooltip);
+		itemRows(tooltip, items, be instanceof Index index ? index : null);
+		return true;
+	}
 	public static boolean crushingController(List<Component> tooltip, CrushingWheelControllerBlockEntity be, boolean isPlayerSneaking) {
 		if (!CCG.config.tooltip.crushingController) return false;
+		if (!be.hasEntity() && be.inventory.getStackInSlot(0).isEmpty()) {
+			List<ItemStack> outputs = collectOutputs(be.inventory);
+			if (outputs.size() <= 1) return false;
+			CCGLang.of().translate("tooltip.outputItems", ChatFormatting.GRAY).forGoggles(tooltip);
+			itemRows(tooltip, outputs, be instanceof Index index ? index : null);
+			return true;
+		}
 		CCGLang.of()
 			.translate("tooltip.crushingController")
 			.fraction(be.crushingspeed * 50, AllConfigs.server().kinetics.maxRotationSpeed.get())
@@ -457,6 +622,13 @@ public class GoggleTooltipUtil {
 	}
 	public static boolean millstone(List<Component> tooltip, MillstoneBlockEntity be, boolean isPlayerSneaking) {
 		if (!CCG.config.tooltip.millstone) return false;
+		if (be.inputInv.getStackInSlot(0).isEmpty()) {
+			List<ItemStack> outputs = collectItems(be.outputInv);
+			if (outputs.size() <= 1) return false;
+			CCGLang.of().translate("tooltip.outputItems", ChatFormatting.GRAY).forGoggles(tooltip);
+			itemRows(tooltip, outputs, be instanceof Index index ? index : null);
+			return true;
+		}
 		Level level = be.getLevel();
 		if (level == null) return false;
 		Optional<RecipeHolder<MillingRecipe>> found = AllRecipeTypes.MILLING.find(new RecipeWrapper(be.inputInv), level);
