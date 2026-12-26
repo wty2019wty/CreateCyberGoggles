@@ -20,7 +20,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
@@ -52,12 +52,12 @@ public class RequestAmountScreen extends AbstractSimiScreen {
 		super.init();
 		var confirmButton = new IconButton(x + 185, y + 55, AllIcons.I_CONFIRM);
 		confirmButton.withCallback(this::apply);
-		confirmButton.setToolTip(Component.translatable("flexconfig.quit.confirm"));
+		confirmButton.setToolTip(Component.translatable("flexconfig.done"));
 		var cancelButton = new IconButton(x + 155, y + 55, AllIcons.I_CONFIG_BACK);
 		cancelButton.withCallback(this::onClose);
 		cancelButton.setToolTip(Component.translatable("gui.cancel"));
 		amountInput = new EditBox(ClientUtil.mc.font, x + 44, y + 28, 129, 9, stack.getHoverName());
-		amountInput.setFilter(CCG.config.misc.expressionInput
+		amountInput.setFilter(CCG.config.requests.expressionInput
 			? ExpressionParser::isAllowed
 			: value -> value.chars().allMatch(Character::isDigit));
 		amountInput.setResponder(text -> {
@@ -85,7 +85,7 @@ public class RequestAmountScreen extends AbstractSimiScreen {
 		return amountInput.keyPressed(keyCode, scanCode, modifiers);
 	}
 	@Override
-	protected void renderWindowBackground(@NotNull GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
+	protected void renderWindowBackground(@NonNull GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
 		PoseStack pose = gui.pose();
 		pose.pushPose();
 		pose.translate(0, 0, -500);
@@ -101,12 +101,12 @@ public class RequestAmountScreen extends AbstractSimiScreen {
 		pose.popPose();
 	}
 	@Override
-	protected void renderWindow(@NotNull GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
+	protected void renderWindow(@NonNull GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
 		PoseStack pose = gui.pose();
 		pose.pushPose();
 		pose.translate(windowXOffset, windowYOffset, 0);
 		if (amountInput.getValue().isEmpty()) gui.drawString(ClientUtil.mc.font, String.valueOf(max), 44, 28, 0x808080, false);
-		if (CCG.config.misc.expressionInput) renderPreview(gui);
+		if (CCG.config.requests.expressionInput) renderPreview(gui);
 		GuiGameElement.of(stack).at(16, 24).render(gui);
 		MutableComponent title = CCGLang.of().itemName(stack).component();
 		gui.drawString(ClientUtil.mc.font, title, (210 - ClientUtil.mc.font.width(title)) / 2, 4, 0x303030, false);
@@ -121,9 +121,9 @@ public class RequestAmountScreen extends AbstractSimiScreen {
 		ClientUtil.mc.screen = parentScreen;
 	}
 	@Override
-	protected void renderMenuBackground(@NotNull GuiGraphics gui, int x, int y, int width, int height) {}
+	protected void renderMenuBackground(@NonNull GuiGraphics gui, int x, int y, int width, int height) {}
 	@Override
-	public void resize(@NotNull Minecraft minecraft, int width, int height) {
+	public void resize(@NonNull Minecraft minecraft, int width, int height) {
 		parentScreen.resize(minecraft, width, height);
 		super.resize(minecraft, width, height);
 	}

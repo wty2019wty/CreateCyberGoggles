@@ -15,38 +15,33 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
 public class RedstoneRequesterTransferHandler implements IUniversalRecipeTransferHandler<RedstoneRequesterMenu> {
 	@Override
-	public @NotNull Class<? extends RedstoneRequesterMenu> getContainerClass() {
+	public @NonNull Class<? extends RedstoneRequesterMenu> getContainerClass() {
 		return RedstoneRequesterMenu.class;
 	}
 	@Override
-	public @NotNull Optional<MenuType<RedstoneRequesterMenu>> getMenuType() {
+	public @NonNull Optional<MenuType<RedstoneRequesterMenu>> getMenuType() {
 		return Optional.of(AllMenuTypes.REDSTONE_REQUESTER.get());
 	}
 	@Override
 	public @Nullable IRecipeTransferError transferRecipe(
-		@NotNull RedstoneRequesterMenu container,
-		@NotNull Object object,
-		@NotNull IRecipeSlotsView recipeSlots,
-		@NotNull Player player,
+		@NonNull RedstoneRequesterMenu container, @NonNull Object object, @NonNull IRecipeSlotsView recipeSlots, @NonNull Player player,
 		boolean maxTransfer,
 		boolean doTransfer
 	) {
 		if (!(object instanceof RecipeHolder<?> recipeHolder)) return null;
-		// 按住 Alt 以原版合成器方式填入，否则默认以动力合成器方式填入
 		List<ItemStack> reps = RedstoneRequesterFill.representatives(recipeHolder.value());
 		List<BigItemStack> groups = Screen.hasAltDown()
 			? RedstoneRequesterFill.vanillaStyleGroups(reps, maxTransfer)
 			: RedstoneRequesterFill.mechanicalStyleGroups(reps, maxTransfer);
 		if (groups.size() > RedstoneRequesterFill.slotCount(container))
 			return new RecipeTransferErrorTooltip(CCGLang.translateDirect("gui.redstoneRequester.tooManyIngredients"));
-		// 不实际转移时返回 COSMETIC 错误
 		if (!doTransfer) return AltHintError.INSTANCE;
 		RedstoneRequesterFill.applyGroups(container, groups);
 		return null;
@@ -54,7 +49,7 @@ public class RedstoneRequesterTransferHandler implements IUniversalRecipeTransfe
 	private static final class AltHintError implements IRecipeTransferError {
 		private static final AltHintError INSTANCE = new AltHintError();
 		@Override
-		public @NotNull Type getType() {
+		public @NonNull Type getType() {
 			return Type.COSMETIC;
 		}
 		@Override

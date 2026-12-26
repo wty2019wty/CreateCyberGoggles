@@ -14,8 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Font.class)
 public abstract class FontMixin implements Self<Font> {
 	@Inject(
-		method = "drawInBatch(Lnet/minecraft/util/FormattedCharSequence;FFIZLorg/joml/Matrix4f;"
-			+ "Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;II)I",
+		method = "drawInBatch(Lnet/minecraft/util/FormattedCharSequence;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;II)I",
 		at = @At("HEAD"),
 		cancellable = true
 	)
@@ -32,7 +31,7 @@ public abstract class FontMixin implements Self<Font> {
 		int packedLightCoords,
 		CallbackInfoReturnable<Integer> cir
 	) {
-		if (!CCG.config.misc.createStackCount.enableCreateStyleStackCount) return;
+		if (!CCG.config.ui.enableCreateStyleStackCount) return;
 		ItemCountFontUtil.drawOutline(thiz(), text, x, y, color, dropShadow, matrix, buffer, packedLightCoords, cir);
 	}
 }

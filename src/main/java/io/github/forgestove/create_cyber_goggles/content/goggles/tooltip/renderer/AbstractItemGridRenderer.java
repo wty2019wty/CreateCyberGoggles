@@ -15,8 +15,8 @@ import net.minecraft.server.packs.repository.BuiltInPackSource;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.Color;
 import java.io.IOException;
@@ -60,7 +60,7 @@ public abstract class AbstractItemGridRenderer implements TooltipRenderer {
 		gui.blitSprite(SlotUtil.SLOT, x, y, 0, SlotUtil.SIZE, SlotUtil.SIZE);
 		RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 	}
-	public static @NotNull String formatFluidAmount(int amountMb) {
+	public static @NonNull String formatFluidAmount(int amountMb) {
 		if (amountMb % 1000 == 0) return amountMb / 1000 + "B";
 		return BigDecimal.valueOf(amountMb).divide(BigDecimal.valueOf(1000), 1, RoundingMode.DOWN).stripTrailingZeros().toPlainString()
 			+ "B";
@@ -121,8 +121,7 @@ public abstract class AbstractItemGridRenderer implements TooltipRenderer {
 		return Math.max(1, Mth.ceil((float) itemCount / columns));
 	}
 	protected void renderItemGrid(
-		GuiGraphics gui,
-		@NotNull List<ItemStack> items,
+		GuiGraphics gui, @NonNull List<ItemStack> items,
 		int columns,
 		int x,
 		int y,
@@ -171,14 +170,7 @@ public abstract class AbstractItemGridRenderer implements TooltipRenderer {
 		RenderSystem.setShaderColor(1, 1, 1, 1);
 	}
 	protected GridLayout gridLayout(int columns, int rows) {
-		return new GridLayout(
-			columns * SlotUtil.SIZE + PAD * 2,
-			rows * SlotUtil.SIZE + PAD * 2,
-			PAD + 1,
-			PAD + 1,
-			SlotUtil.SIZE,
-			true
-		);
+		return new GridLayout(columns * SlotUtil.SIZE + PAD * 2, rows * SlotUtil.SIZE + PAD * 2, PAD + 1, PAD + 1, SlotUtil.SIZE, true);
 	}
 	@Override
 	public void begin(ItemStack stack) {
@@ -230,12 +222,7 @@ public abstract class AbstractItemGridRenderer implements TooltipRenderer {
 	public abstract @Nullable OverlayData buildItemGrid(ItemStack stack);
 	private record PanelRect(int x0, int y0, int x1, int y1, int texW, int texH, String packId) {}
 	protected record GridLayout(
-		int width,
-		int height,
-		int firstItemX,
-		int firstItemY,
-		int step,
-		boolean slotBackground
+		int width, int height, int firstItemX, int firstItemY, int step, boolean slotBackground
 	) {}
 	public record OverlayData(List<ItemStack> items, int columns, Set<Integer> zeroCountSlots) {
 		public OverlayData(List<ItemStack> items, int columns) {

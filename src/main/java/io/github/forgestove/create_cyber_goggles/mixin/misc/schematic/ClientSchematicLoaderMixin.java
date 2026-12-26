@@ -7,7 +7,7 @@ import io.github.forgestove.create_cyber_goggles.CCG;
 import io.github.forgestove.create_cyber_goggles.content.schematic.SchematicFolderUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.util.Self;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,31 +25,28 @@ public abstract class ClientSchematicLoaderMixin implements Self<ClientSchematic
 	@ModifyArg(
 		method = "startNewUpload", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;begin(Ljava/lang/String;J)"
-			+ "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;"
+		target = "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;begin(Ljava/lang/String;J)Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;"
 	), index = 0
 	)
-	private @NotNull String normalizeUploadNameForBegin(String schematic) {
+	private @NonNull String normalizeUploadNameForBegin(String schematic) {
 		return SchematicFolderUtil.normalizeUploadName(schematic);
 	}
 	@ModifyArg(
 		method = "continueUpload", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;write(Ljava/lang/String;[B)"
-			+ "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;"
+		target = "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;write(Ljava/lang/String;[B)Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;"
 	), index = 0
 	)
-	private @NotNull String normalizeUploadNameForWrite(String schematic) {
+	private @NonNull String normalizeUploadNameForWrite(String schematic) {
 		return SchematicFolderUtil.normalizeUploadName(schematic);
 	}
 	@ModifyArg(
 		method = "finishUpload", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;finish(Ljava/lang/String;)"
-			+ "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;"
+		target = "Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;finish(Ljava/lang/String;)Lcom/simibubi/create/content/schematics/packet/SchematicUploadPacket;"
 	), index = 0
 	)
-	private @NotNull String normalizeUploadNameForFinish(String schematic) {
+	private @NonNull String normalizeUploadNameForFinish(String schematic) {
 		return SchematicFolderUtil.normalizeUploadName(schematic);
 	}
 	@Inject(method = "refresh", at = @At("HEAD"), cancellable = true)
@@ -66,7 +63,7 @@ public abstract class ClientSchematicLoaderMixin implements Self<ClientSchematic
 				.map(Component::literal)
 				.forEach(availableSchematics::add);
 		} catch (NoSuchFileException ignored) {
-			// 尚未创建任何原理图
+			// 尚未创建蓝图
 		} catch (IOException e) {
 			Create.LOGGER.error("Failed to refresh schematics", e);
 		}

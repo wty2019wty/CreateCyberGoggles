@@ -14,13 +14,12 @@ public class MEStorageScreenMixin {
 	@WrapOperation(
 		method = "renderSlot", at = @At(
 		value = "INVOKE",
-		target = "Lappeng/client/gui/me/common/StackSizeRenderer;renderSizeLabel(Lnet/minecraft/client/gui/GuiGraphics;"
-			+ "Lnet/minecraft/client/gui/Font;FFLjava/lang/String;Z)V",
+		target = "Lappeng/client/gui/me/common/StackSizeRenderer;renderSizeLabel(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;FFLjava/lang/String;Z)V",
 		ordinal = 0
 	)
 	)
 	public void renderSlot(GuiGraphics gui, Font font, float x, float y, String text, boolean largeFonts, Operation<Void> original) {
-		if (!CCG.config.misc.createStackCount.enableCreateStyleStackCount) {
+		if (!CCG.config.ui.enableCreateStyleStackCount) {
 			original.call(gui, font, x, y, text, largeFonts);
 			return;
 		}

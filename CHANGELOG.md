@@ -1,1 +1,3 @@
-- Fix schematic cannon repeated item display
+- New Crowdin translations by GitHub Action
+- Fix the preview offset of schematic cannon
+- Hide unnamed sublevel title

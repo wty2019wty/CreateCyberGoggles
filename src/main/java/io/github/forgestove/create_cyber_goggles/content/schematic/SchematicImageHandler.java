@@ -16,7 +16,7 @@ import net.minecraft.network.chat.HoverEvent.Action;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.PngInfo;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.File;
@@ -143,11 +143,13 @@ public class SchematicImageHandler {
 		ImageActionProgress.setState(ImageActionProgress.RENDER_FAILED);
 		client.execute(() -> {
 			MutableComponent renderError = RENDER_ERROR.copy().append(" ");
-			//noinspection IfCanBeSwitch
-			if (cause instanceof EmptyImageBakeException) source.sendFailure(renderError.append(EMPTY_IMAGE_BAKE));
-			else if (cause instanceof SchematicImageRenderException) source.sendFailure(renderError.append(RENDER_FAILED));
-			else if (cause instanceof IOException) source.sendFailure(renderError.append(CONVERT_AND_VALIDATE_FAILED));
-			else if (cause instanceof TimeoutException) source.sendFailure(renderError.append(TIMED_OUT));
+			switch (cause) {
+				case EmptyImageBakeException ignored -> source.sendFailure(renderError.append(EMPTY_IMAGE_BAKE));
+				case SchematicImageRenderException ignored -> source.sendFailure(renderError.append(RENDER_FAILED));
+				case IOException ignored -> source.sendFailure(renderError.append(CONVERT_AND_VALIDATE_FAILED));
+				case TimeoutException ignored -> source.sendFailure(renderError.append(TIMED_OUT));
+				default -> {}
+			}
 		});
 		LOGGER.error("Failed to render schematic: {}", schematicName, e);
 		return null;

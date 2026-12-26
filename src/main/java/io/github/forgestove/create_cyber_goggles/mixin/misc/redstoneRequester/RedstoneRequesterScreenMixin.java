@@ -30,18 +30,16 @@ public abstract class RedstoneRequesterScreenMixin extends AbstractSimiContainer
 	)
 	)
 	public <E> E mouseScrolled(List<Integer> instance, int i, E e, Operation<E> original, @Local(name = "scrollY") double scrollY) {
-		if (!CCG.config.misc.removeRequestLimit) return original.call(instance, i, e);
+		if (!CCG.config.requests.removeRequestLimit) return original.call(instance, i, e);
 		Integer current = instance.get(i);
 		int amount = ClientUtil.getModifiedScrollAmount();
-		// 值恰为 1 时修正步进：shift +63 / ctrl +9
 		if (current == 1 && amount > 1) amount--;
 		return (E) instance.set(i, Mth.clamp(current + (int) Math.signum(scrollY) * amount, 1, Integer.MAX_VALUE));
 	}
 	@ModifyArg(
 		method = "renderForeground", at = @At(
 		value = "INVOKE",
-		target = "Lnet/minecraft/client/gui/GuiGraphics;renderItemDecorations(Lnet/minecraft/client/gui/Font;"
-			+ "Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V"
+		target = "Lnet/minecraft/client/gui/GuiGraphics;renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V"
 	)
 	)
 	private String abbreviateCount(String text) {
@@ -50,8 +48,7 @@ public abstract class RedstoneRequesterScreenMixin extends AbstractSimiContainer
 	@WrapOperation(
 		method = "removed", at = @At(
 		value = "INVOKE",
-		target = "Lnet/createmod/catnip/platform/services/NetworkHelper;sendToServer("
-			+ "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V"
+		target = "Lnet/createmod/catnip/platform/services/NetworkHelper;sendToServer(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V"
 	)
 	)
 	private void skipConfigWhileMenuOpen(NetworkHelper network, CustomPacketPayload payload, Operation<Void> original) {

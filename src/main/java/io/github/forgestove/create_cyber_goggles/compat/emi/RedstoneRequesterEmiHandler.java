@@ -13,7 +13,7 @@ import dev.emi.emi.api.widget.RecipeFillButtonWidget;
 import dev.emi.emi.registry.EmiRecipeFiller;
 import io.github.forgestove.create_cyber_goggles.compat.RedstoneRequesterFill;
 import io.github.forgestove.create_cyber_goggles.foundation.lang.CCGLang;
-import io.github.forgestove.create_cyber_goggles.mixin.accessor.RecipeButtonWidgetAccessor;
+import io.github.forgestove.create_cyber_goggles.mixin.compact.emi.RecipeButtonWidgetAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Font.DisplayMode;
@@ -25,9 +25,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -106,11 +106,11 @@ public class RedstoneRequesterEmiHandler implements EmiRecipeHandler<RedstoneReq
 			return 10 * lines().size();
 		}
 		@Override
-		public int getWidth(@NotNull Font font) {
+		public int getWidth(@NonNull Font font) {
 			return lines().stream().mapToInt(font::width).max().orElse(0);
 		}
 		@Override
-		public void renderText(@NotNull Font font, int x, int y, @NotNull Matrix4f matrix, @NotNull BufferSource bufferSource) {
+		public void renderText(@NonNull Font font, int x, int y, @NonNull Matrix4f matrix, @NonNull BufferSource bufferSource) {
 			for (Component line : lines()) {
 				font.drawInBatch(line.getVisualOrderText(), x, y, -1, true, matrix, bufferSource, DisplayMode.NORMAL, 0, 0xF000F0);
 				y += 10;

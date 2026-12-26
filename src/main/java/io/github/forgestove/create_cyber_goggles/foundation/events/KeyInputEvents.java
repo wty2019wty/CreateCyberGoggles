@@ -10,7 +10,7 @@ import io.github.forgestove.create_cyber_goggles.content.goggles.TableClothUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.util.ClientUtil;
 import io.github.forgestove.create_cyber_goggles.foundation.util.ScrollIndex;
 import io.github.forgestove.create_cyber_goggles.foundation.util.ScrollableIndex;
-import io.github.forgestove.flexconfig.api.client.FlexConfigScreenFactory;
+import io.github.forgestove.flexconfig.foundation.client.FlexConfigScreenFactory;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
@@ -59,7 +59,7 @@ public class KeyInputEvents {
 				return;
 			}
 		}
-		if (!CCG.config.overlay.renderItemOverlay || !CCG.config.goggles.gameMode.enableGoggles) return;
+		if (!CCG.config.ui.renderItemOverlay || !CCG.config.goggles.gameMode.enableGoggles) return;
 		if (ClientUtil.shouldSuppressInfo()) return;
 		Object target = ClientUtil.getBlockEntity();
 		if (target == null) target = ClientUtil.getEntity();

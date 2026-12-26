@@ -48,23 +48,21 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	@ModifyArg(
 		method = "sendIt", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrderWithCrafts;<init>("
-			+ "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrder;Ljava/util/List;)V"
+		target = "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrderWithCrafts;<init>(Lcom/simibubi/create/content/logistics/stockTicker/PackageOrder;Ljava/util/List;)V"
 	), index = 1
 	)
 	private List<CraftingEntry> plainRequest(List<CraftingEntry> orderedCrafts) {
-		if (!CCG.config.misc.jei.allowLargeCrafting) return orderedCrafts;
+		if (!CCG.config.requests.allowLargeCrafting) return orderedCrafts;
 		return ccg$plainRequest ? List.of() : orderedCrafts;
 	}
 	@ModifyArg(
 		method = "sendIt", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrderWithCrafts;<init>("
-			+ "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrder;Ljava/util/List;)V"
+		target = "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrderWithCrafts;<init>(Lcom/simibubi/create/content/logistics/stockTicker/PackageOrder;Ljava/util/List;)V"
 	), index = 0
 	)
 	private PackageOrder orderedByRecipe(PackageOrder orderedStacks) {
-		if (!CCG.config.misc.jei.allowLargeCrafting || !ccg$plainRequest) return orderedStacks;
+		if (!CCG.config.requests.allowLargeCrafting || !ccg$plainRequest) return orderedStacks;
 		List<BigItemStack> groups = ccg$recipeGroups();
 		return groups.isEmpty() ? orderedStacks : new PackageOrder(groups);
 	}
@@ -77,7 +75,6 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 			if (!(cbis.recipe instanceof CraftingRecipe cr)) continue;
 			for (Ingredient ingredient : cr.getIngredients()) {
 				if (ingredient.isEmpty()) continue;
-				// 优先用实际请求的物品（与包裹内容一致，避免理包机按 tag 首个物品匹配不上而漏物品）
 				ItemStack rep = null;
 				for (BigItemStack ordered : thiz.itemsToOrder) {
 					if (!ingredient.test(ordered.stack)) continue;
@@ -101,11 +98,7 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	@WrapOperation(
 		method = "requestCraftable", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;maxCraftable("
-			+ "Lcom/simibubi/create/content/logistics/stockTicker/CraftableBigItemStack;"
-			+ "Lcom/simibubi/create/content/logistics/packager/InventorySummary;"
-			+ "Ljava/util/function/Function;I)"
-			+ "Lnet/createmod/catnip/data/Pair;"
+		target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;maxCraftable(Lcom/simibubi/create/content/logistics/stockTicker/CraftableBigItemStack;Lcom/simibubi/create/content/logistics/packager/InventorySummary;Ljava/util/function/Function;I)Lnet/createmod/catnip/data/Pair;"
 	)
 	)
 	private Pair<Integer, List<List<BigItemStack>>> filterMaxCraftable(
@@ -116,7 +109,7 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		int newTypeLimit,
 		Operation<Pair<Integer, List<List<BigItemStack>>>> original
 	) {
-		if (!CCG.config.misc.jei.optimizeRecipeProcessing)
+		if (!CCG.config.recipeViewer.optimizeRecipeProcessing)
 			return original.call(instance, cbis, availableItems, countModifier, newTypeLimit);
 		Set<Item> items = new HashSet<>();
 		for (Ingredient ingredient : cbis.getIngredients()) {
@@ -134,7 +127,7 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	}
 	@Inject(method = "resolveIngredientAmounts", at = @At("HEAD"), cancellable = true)
 	private void fastResolve(List<List<BigItemStack>> validIngredients, CallbackInfoReturnable<List<List<BigItemStack>>> cir) {
-		if (!CCG.config.misc.jei.optimizeRecipeProcessing) return;
+		if (!CCG.config.recipeViewer.optimizeRecipeProcessing) return;
 		Map<BigItemStack, Integer> shareCount = new IdentityHashMap<>();
 		for (List<BigItemStack> list : validIngredients)
 			for (BigItemStack entry : list)
@@ -150,7 +143,7 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	}
 	@Inject(method = "init", at = @At("TAIL"))
 	private void addPlainRequestButton(CallbackInfo ci) {
-		if (!CCG.config.misc.jei.allowLargeCrafting) return;
+		if (!CCG.config.requests.allowLargeCrafting) return;
 		StockKeeperRequestScreen thiz = thiz();
 		var button = new IconButton(thiz.getGuiLeft() + windowWidth - 29, thiz.getGuiTop() + windowHeight - 21, AllIcons.I_3x3);
 		button.green = !ccg$plainRequest;

@@ -40,18 +40,21 @@ import java.util.function.Function;
 public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContainerScreen<StockKeeperRequestMenu>
 	implements Self<StockKeeperRequestScreen> {
 	@Shadow public List<List<BigItemStack>> displayedItems;
-	@Shadow @Final int cols;
+	@Shadow
+	@Final
+	int cols;
 	@Shadow int windowHeight;
 	@Shadow StockTickerBlockEntity blockEntity;
-	@Shadow @Final Couple<Integer> noneHovered;
+	@Shadow
+	@Final
+	Couple<Integer> noneHovered;
 	public StockKeeperRequestScreenMixin(StockKeeperRequestMenu container, Inventory inv, Component title) {
 		super(container, inv, title);
 	}
 	@WrapOperation(
 		method = "mouseScrolled", at = @At(
 		value = "INVOKE",
-		target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;"
-			+ "requestCraftable(Lcom/simibubi/create/content/logistics/stockTicker/CraftableBigItemStack;I)V"
+		target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;requestCraftable(Lcom/simibubi/create/content/logistics/stockTicker/CraftableBigItemStack;I)V"
 	)
 	)
 	private static void adjustRecipeScrollFromOne(
@@ -60,17 +63,16 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		int transfer,
 		Operation<Void> original
 	) {
-		if (!CCG.config.misc.quickRequestActions) {
+		if (!CCG.config.requests.quickRequestActions) {
 			original.call(thiz, cbis, transfer);
 			return;
 		}
-		// 当前恰好为 1 次配方的产物量时修正步进（产出>1 的配方首次请求后为 outputCount，而非 1）
 		if (cbis.count == cbis.getOutputCount(ClientUtil.mc.level) && transfer > 1) transfer--;
 		original.call(thiz, cbis, transfer);
 	}
 	@Inject(method = "init", at = @At("TAIL"))
 	private void addMultiplier(CallbackInfo ci) {
-		if (!CCG.config.misc.multiplyAllValues) return;
+		if (!CCG.config.requests.multiplyAllValues) return;
 		addRenderableWidget(MultiplyScreen.createButton(getGuiLeft() + 179, getGuiTop() + windowHeight - 21, this::ccg$multiplyAll));
 	}
 	@Unique
@@ -94,17 +96,17 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;hasShiftDown()Z")
 	)
 	private boolean modifyMaxScroll(Operation<Boolean> original) {
-		if (!CCG.config.misc.quickRequestActions) return original.call();
+		if (!CCG.config.requests.quickRequestActions) return original.call();
 		return hasControlDown() || original.call() || hasAltDown();
 	}
 	@ModifyVariable(method = "mouseScrolled", at = @At("STORE"), name = "transfer")
 	private int modifyScrollAmount(int transfer, @Local(name = "scrollY") double scrollY) {
-		if (!CCG.config.misc.quickRequestActions) return transfer;
+		if (!CCG.config.requests.quickRequestActions) return transfer;
 		return Mth.ceil(Math.abs(scrollY)) * ClientUtil.getModifiedScrollAmount();
 	}
 	@WrapOperation(method = "mouseScrolled", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I"))
 	private int adjustFromOne(int transfer, int stockAvailable, Operation<Integer> original, @Local(name = "current") int current) {
-		if (!CCG.config.misc.quickRequestActions) return original.call(transfer, stockAvailable);
+		if (!CCG.config.requests.quickRequestActions) return original.call(transfer, stockAvailable);
 		if (current == 1 && transfer > 1) transfer--;
 		return original.call(transfer, stockAvailable);
 	}
@@ -126,7 +128,6 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		if (group == -2) {
 			CraftableBigItemStack cbis = thiz().recipesToOrder.get(index);
 			if (cbis == null || cbis.stack.isEmpty()) return false;
-			// 配方请求满量：按可用材料最大可合成量
 			thiz().requestCraftable(cbis, ccg$getMaxCraftable(cbis) - cbis.count);
 			return true;
 		}
@@ -157,7 +158,6 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		final BigItemStack entry = result;
 		if (entry == null) return false;
 		if (entry instanceof CraftableBigItemStack cbis) {
-			// 配方请求：上限按可用材料可合成量，应用时经 requestCraftable 对齐配方产量
 			ClientUtil.mc.setScreen(new RequestAmountScreen(
 				thiz(),
 				entry.stack,
@@ -196,7 +196,6 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	private int ccg$getMaxCraftable(CraftableBigItemStack cbis) {
 		InventorySummary summary = blockEntity.getLastClientsideStockSnapshotAsSummary();
 		if (summary == null) return Math.max(1, cbis.count);
-		// 与 requestCraftable 增加方向一致：扣除已订购材料量
 		Function<ItemStack, Integer> countModifier = stack -> {
 			BigItemStack ordered = getOrderForItem(stack);
 			return ordered == null ? 0 : -ordered.count;
